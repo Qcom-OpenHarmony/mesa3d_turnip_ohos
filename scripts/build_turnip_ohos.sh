@@ -76,12 +76,13 @@ echo "==> Configuring Mesa Turnip (Adreno 840, KGSL backend) for OHOS arm64..."
     -Dshared-llvm=disabled \
     -Dzstd=disabled \
     -Dzlib=disabled \
+    -Dshader-cache=disabled \
     -Dexpat=disabled \
     -Dxmlconfig=disabled \
     -Dcpp_rtti=false \
     --wipe
 
 echo "==> Building libvulkan_freedreno.so..."
-"$NINJA_BIN" -C "${BUILD_DIR}/meson" -j"$(nproc)" src/freedreno/vulkan/libvulkan_freedreno.so
+"$NINJA_BIN" -C "${BUILD_DIR}/meson" -j16 src/freedreno/vulkan/libvulkan_freedreno.so
 cp -v "${BUILD_DIR}/meson/src/freedreno/vulkan/libvulkan_freedreno.so" "${OUT_DIR}/libvulkan_freedreno.so"
 echo "==> Done: ${OUT_DIR}/libvulkan_freedreno.so"
