@@ -17,17 +17,16 @@ BUILD_DIR="${PORT_WORK}/build_turnip_ohos"
 OUT_DIR="${PORT_WORK}/out_turnip_ohos"
 
 CLANG_BIN="${OHOS_ROOT}/prebuilts/clang/ohos/linux-x86_64/llvm/bin"
+NINJA_BIN="${OHOS_ROOT}/prebuilts/build-tools/linux-x86/bin/ninja"
+PY_BIN="${OHOS_ROOT}/prebuilts/python/linux-x86/current/bin/python3"
 SYSROOT="${OHOS_ROOT}/out/pad3pro/obj/third_party/musl"
-MESON_BIN="${MESON_BIN:-meson}"
+export PYTHONPATH="${PORT_WORK}/py_tools:${PYTHONPATH:-}"
+export PATH="${PORT_WORK}/py_tools/bin:$(dirname "$NINJA_BIN"):${PATH}"
+MESON_CMD=("$PY_BIN" -m mesonbuild.mesonmain)
 
 if [ ! -d "$MESA_SRC/.git" ]; then
     echo "==> Cloning upstream Mesa (main, shallow) for Adreno 840 (a840) Turnip..."
     git clone --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SRC"
-fi
-
-if ! command -v "$MESON_BIN" >/dev/null 2>&1; then
-    echo "[INFO] meson not on PATH, checking ~/.local/bin or python3 -m mesonbuild.mesonmain"
-    export PATH="$HOME/.local/bin:$PATH"
 fi
 
 mkdir -p "$BUILD_DIR" "$OUT_DIR"
@@ -39,7 +38,7 @@ c = '${CLANG_BIN}/clang'
 cpp = '${CLANG_BIN}/clang++'
 ar = '${CLANG_BIN}/llvm-ar'
 strip = '${CLANG_BIN}/llvm-strip'
-pkg-config = 'pkg-config'
+pkg-config = 'false'
 
 [built-in options]
 c_args = [
@@ -77,7 +76,7 @@ endian = 'little'
 EOF
 
 echo "==> Configuring Mesa Turnip (Adreno 840, KGSL backend) for OHOS arm64..."
-"$MESON_BIN" setup "${BUILD_DIR}/meson" "$MESA_SRC" \
+"${MESON_CMD[@]}" setup "${BUILD_DIR}/meson" "$MESA_SRC" \
     --cross-file "$CROSS_FILE" \
     --prefix "$OUT_DIR" \
     -Dbuildtype=release \
@@ -93,10 +92,13 @@ echo "==> Configuring Mesa Turnip (Adreno 840, KGSL backend) for OHOS arm64..."
     -Dllvm=disabled \
     -Dshared-llvm=disabled \
     -Dzstd=disabled \
+    -Dzlib=disabled \
+    -Dexpat=disabled \
+    -Dxmlconfig=disabled \
     -Dcpp_rtti=false \
-    --wipe || true
+    --wipe
 
 echo "==> Building libvulkan_freedreno.so..."
-ninja -C "${BUILD_DIR}/meson" -j"$(nproc)" src/freedreno/vulkan/libvulkan_freedreno.so
+"$NINJA_BIN" -C "${BUILD_DIR}/meson" -j"$(nproc)" src/freedreno/vulkan/libvulkan_freedreno.so
 cp -v "${BUILD_DIR}/meson/src/freedreno/vulkan/libvulkan_freedreno.so" "${OUT_DIR}/libvulkan_freedreno.so"
 echo "==> Done: ${OUT_DIR}/libvulkan_freedreno.so"
