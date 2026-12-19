@@ -41,32 +41,10 @@ strip = '${CLANG_BIN}/llvm-strip'
 pkg-config = 'false'
 
 [built-in options]
-c_args = [
-    '--target=aarch64-linux-ohos',
-    '--sysroot=${SYSROOT}',
-    '-D__MUSL__',
-    '-D__OHOS__',
-    '-O2',
-    '-fPIC',
-]
-cpp_args = [
-    '--target=aarch64-linux-ohos',
-    '--sysroot=${SYSROOT}',
-    '-D__MUSL__',
-    '-D__OHOS__',
-    '-O2',
-    '-fPIC',
-]
-c_link_args = [
-    '--target=aarch64-linux-ohos',
-    '--sysroot=${SYSROOT}',
-    '-fuse-ld=lld',
-]
-cpp_link_args = [
-    '--target=aarch64-linux-ohos',
-    '--sysroot=${SYSROOT}',
-    '-fuse-ld=lld',
-]
+c_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
+cpp_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
+c_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-fuse-ld=lld']
+cpp_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-fuse-ld=lld']
 
 [host_machine]
 system = 'linux'
