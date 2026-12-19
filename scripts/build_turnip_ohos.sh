@@ -34,7 +34,37 @@ if [ ! -d "$MESA_SRC/.git" ]; then
     git clone --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SRC"
 fi
 
-mkdir -p "$BUILD_DIR" "$OUT_DIR"
+mkdir -p "$BUILD_DIR" "$OUT_DIR" "${BUILD_DIR}/zlib_build" "${BUILD_DIR}/pkgconfig"
+
+echo "==> Building static libz.a from OHOS third_party/zlib for self-contained Turnip..."
+ZLIB_SRC="${OHOS_ROOT}/third_party/zlib"
+ZLIB_OBJS=()
+for zf in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c \
+          infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
+    obj="${BUILD_DIR}/zlib_build/${zf%.c}.o"
+    if [ ! -f "$obj" ]; then
+        "${CLANG_BIN}/clang" --target=aarch64-linux-ohos --sysroot="${SYSROOT}" \
+            -D__MUSL__ -D__OHOS__ -O2 -fPIC -DZ_HAVE_UNISTD_H \
+            -I"${ZLIB_SRC}" -c "${ZLIB_SRC}/${zf}" -o "$obj"
+    fi
+    ZLIB_OBJS+=("$obj")
+done
+"${CLANG_BIN}/llvm-ar" rcs "${BUILD_DIR}/zlib_build/libz.a" "${ZLIB_OBJS[@]}"
+
+cat > "${BUILD_DIR}/pkgconfig/zlib.pc" <<EOF
+prefix=${BUILD_DIR}/zlib_build
+libdir=${BUILD_DIR}/zlib_build
+includedir=${ZLIB_SRC}
+
+Name: zlib
+Description: zlib compression library (OHOS static)
+Version: 1.3.1
+Libs: -L\${libdir} -lz
+Cflags: -I\${includedir}
+EOF
+
+export PKG_CONFIG_LIBDIR="${BUILD_DIR}/pkgconfig"
+export PKG_CONFIG_PATH="${BUILD_DIR}/pkgconfig"
 
 CROSS_FILE="${BUILD_DIR}/ohos_arm64_cross.ini"
 cat > "$CROSS_FILE" <<EOF
@@ -43,13 +73,13 @@ c = '${CLANG_BIN}/clang'
 cpp = '${CLANG_BIN}/clang++'
 ar = '${CLANG_BIN}/llvm-ar'
 strip = '${CLANG_BIN}/llvm-strip'
-pkg-config = 'false'
+pkg-config = 'pkg-config'
 
 [built-in options]
-c_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
-cpp_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
-c_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-fuse-ld=lld']
-cpp_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-fuse-ld=lld']
+c_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
+cpp_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
+c_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-L${BUILD_DIR}/zlib_build', '-fuse-ld=lld']
+cpp_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-L${BUILD_DIR}/zlib_build', '-fuse-ld=lld']
 
 [host_machine]
 system = 'linux'
@@ -75,8 +105,8 @@ echo "==> Configuring Mesa Turnip (Adreno 840, KGSL backend) for OHOS arm64..."
     -Dllvm=disabled \
     -Dshared-llvm=disabled \
     -Dzstd=disabled \
-    -Dzlib=disabled \
-    -Dshader-cache=disabled \
+    -Dzlib=enabled \
+    -Dshader-cache=enabled \
     -Dexpat=disabled \
     -Dxmlconfig=disabled \
     -Dcpp_rtti=false \
