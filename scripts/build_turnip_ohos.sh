@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Cross-compile upstream Mesa Turnip (Adreno 840 / Gen 8 Vulkan 1.4 ICD, KGSL KMD)
+# for OpenHarmony 7.0 (arm64 / musl) on remote dev server.
+#
+# Full Open-Source GPU Stack on OnePlus Pad 3 Pro (SM8850):
+#   ArkUI / RenderService
+#     -> OH7 third_party/mesa3d (libEGL_mesa.so + Gallium Zink GLES 3.2)
+#     -> OH7 vulkan-loader (libvulkan.so)
+#     -> Upstream Mesa Turnip (libvulkan_freedreno.so, -Dfreedreno-kmds=kgsl)
+#     -> /dev/kgsl-3d0 (Adreno 840v2)
+set -euo pipefail
+
+OHOS_ROOT="${OHOS_ROOT:-/home/ohctf/qcom_oplus_oh7}"
+PORT_WORK="${PORT_WORK:-/home/ohctf/port_work}"
+MESA_SRC="${MESA_SRC:-${PORT_WORK}/mesa_src_upstream}"
+BUILD_DIR="${PORT_WORK}/build_turnip_ohos"
+OUT_DIR="${PORT_WORK}/out_turnip_ohos"
+
+CLANG_BIN="${OHOS_ROOT}/prebuilts/clang/ohos/linux-x86_64/llvm/bin"
+SYSROOT="${OHOS_ROOT}/out/pad3pro/obj/third_party/musl"
+MESON_BIN="${MESON_BIN:-meson}"
+
+if [ ! -d "$MESA_SRC/.git" ]; then
+    echo "==> Cloning upstream Mesa (main, shallow) for Adreno 840 (a840) Turnip..."
+    git clone --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SRC"
+fi
+
+if ! command -v "$MESON_BIN" >/dev/null 2>&1; then
+    echo "[INFO] meson not on PATH, checking ~/.local/bin or python3 -m mesonbuild.mesonmain"
+    export PATH="$HOME/.local/bin:$PATH"
+fi
+
+mkdir -p "$BUILD_DIR" "$OUT_DIR"
+
+CROSS_FILE="${BUILD_DIR}/ohos_arm64_cross.ini"
+cat > "$CROSS_FILE" <<EOF
+[binaries]
+c = '${CLANG_BIN}/clang'
+cpp = '${CLANG_BIN}/clang++'
+ar = '${CLANG_BIN}/llvm-ar'
+strip = '${CLANG_BIN}/llvm-strip'
+pkg-config = 'pkg-config'
+
+[built-in options]
+c_args = [
+    '--target=aarch64-linux-ohos',
+    '--sysroot=${SYSROOT}',
+    '-D__MUSL__',
+    '-D__OHOS__',
+    '-O2',
+    '-fPIC',
+]
+cpp_args = [
+    '--target=aarch64-linux-ohos',
+    '--sysroot=${SYSROOT}',
+    '-D__MUSL__',
+    '-D__OHOS__',
+    '-O2',
+    '-fPIC',
+]
+c_link_args = [
+    '--target=aarch64-linux-ohos',
+    '--sysroot=${SYSROOT}',
+    '-fuse-ld=lld',
+]
+cpp_link_args = [
+    '--target=aarch64-linux-ohos',
+    '--sysroot=${SYSROOT}',
+    '-fuse-ld=lld',
+]
+
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'armv8-a'
+endian = 'little'
+EOF
+
+echo "==> Configuring Mesa Turnip (Adreno 840, KGSL backend) for OHOS arm64..."
+"$MESON_BIN" setup "${BUILD_DIR}/meson" "$MESA_SRC" \
+    --cross-file "$CROSS_FILE" \
+    --prefix "$OUT_DIR" \
+    -Dbuildtype=release \
+    -Dplatforms= \
+    -Dvulkan-drivers=freedreno \
+    -Dfreedreno-kmds=kgsl \
+    -Dgallium-drivers= \
+    -Degl=disabled \
+    -Dgles1=disabled \
+    -Dgles2=disabled \
+    -Dopengl=false \
+    -Dglx=disabled \
+    -Dllvm=disabled \
+    -Dshared-llvm=disabled \
+    -Dzstd=disabled \
+    -Dcpp_rtti=false \
+    --wipe || true
+
+echo "==> Building libvulkan_freedreno.so..."
+ninja -C "${BUILD_DIR}/meson" -j"$(nproc)" src/freedreno/vulkan/libvulkan_freedreno.so
+cp -v "${BUILD_DIR}/meson/src/freedreno/vulkan/libvulkan_freedreno.so" "${OUT_DIR}/libvulkan_freedreno.so"
+echo "==> Done: ${OUT_DIR}/libvulkan_freedreno.so"
