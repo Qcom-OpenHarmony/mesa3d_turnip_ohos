@@ -21,6 +21,11 @@ NINJA_BIN="${OHOS_ROOT}/prebuilts/build-tools/linux-x86/bin/ninja"
 PY_BIN="${OHOS_ROOT}/prebuilts/python/linux-x86/current/bin/python3"
 SYSROOT="${OHOS_ROOT}/out/pad3pro/obj/third_party/musl"
 export PYTHONPATH="${PORT_WORK}/py_tools:${PYTHONPATH:-}"
+mkdir -p "${PORT_WORK}/py_tools/bin"
+GLSLANG_SRC="${OHOS_ROOT}/prebuilts/ohos-sdk/linux/26.0.0/toolchains/glslang_validator"
+if [ -x "$GLSLANG_SRC" ]; then
+    ln -sf "$GLSLANG_SRC" "${PORT_WORK}/py_tools/bin/glslangValidator"
+fi
 export PATH="${PORT_WORK}/py_tools/bin:$(dirname "$NINJA_BIN"):${PATH}"
 MESON_CMD=("$PY_BIN" -m mesonbuild.mesonmain)
 
