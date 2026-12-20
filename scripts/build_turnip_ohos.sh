@@ -34,6 +34,10 @@ if [ ! -d "$MESA_SRC/.git" ]; then
     git clone --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SRC"
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+echo "==> Applying OpenHarmony 7.0 VK_OHOS_native_buffer + VK_OHOS_external_memory patches..."
+"$PY_BIN" "${SCRIPT_DIR}/apply_ohos_turnip_patch.py" "$MESA_SRC"
+
 mkdir -p "$BUILD_DIR" "$OUT_DIR" "${BUILD_DIR}/zlib_build" "${BUILD_DIR}/pkgconfig"
 
 echo "==> Building static libz.a from OHOS third_party/zlib for self-contained Turnip..."
@@ -76,8 +80,8 @@ strip = '${CLANG_BIN}/llvm-strip'
 pkg-config = 'pkg-config'
 
 [built-in options]
-c_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
-cpp_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-O2', '-fPIC']
+c_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-DVK_USE_PLATFORM_OHOS', '-O2', '-fPIC']
+cpp_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-I${ZLIB_SRC}', '-D__MUSL__', '-D__OHOS__', '-DVK_USE_PLATFORM_OHOS', '-O2', '-fPIC']
 c_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-L${BUILD_DIR}/zlib_build', '-fuse-ld=lld']
 cpp_link_args = ['--target=aarch64-linux-ohos', '--sysroot=${SYSROOT}', '-L${BUILD_DIR}/zlib_build', '-fuse-ld=lld']
 
